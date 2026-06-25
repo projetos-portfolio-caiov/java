@@ -1,0 +1,16 @@
+package telegram.messager.backend.infraestructure.telegram;
+
+import lombok.Data;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.stereotype.Component;
+
+@Data
+@Component
+@ConfigurationProperties(prefix = "telegram")
+public class TelegramProperties {
+
+    private Integer apiId;
+    private String apiHash;
+    private String sessionPath;
+    private String phone;
+}

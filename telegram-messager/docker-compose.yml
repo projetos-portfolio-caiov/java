@@ -1,0 +1,95 @@
+services:
+
+  mysql:
+    image: mysql:8.4
+    container_name: mysql-db
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: senha_forte#101
+      MYSQL_DATABASE: db
+      MYSQL_USER: rootTESTE
+      MYSQL_PASSWORD: senha_forte#101
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sql:/docker-entrypoint-initdb.d
+    networks:
+      - app-network
+
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-urootTESTE", "-psenha_forte#101"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  rabbit:
+    image: 'rabbitmq:4.2.4-management'
+    environment:
+      - 'RABBITMQ_DEFAULT_PASS=secret'
+      - 'RABBITMQ_DEFAULT_USER=myuser'
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - app-network
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+    healthcheck:
+      test: ["CMD", "rabbitmqctl", "status"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  microsservico:
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    extra_hosts:
+      - "repo.maven.apache.org:151.101.0.215"
+      - "s3.amazonaws.com:52.216.0.0"
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      JAVA_TOOL_OPTIONS: "-Djava.net.preferIPv4Stack=true"
+      AWS_REGION: ${AWS_REGION}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN}
+      JWT_VALIDITY: ${JWT_VALIDITY}
+      JWT_SECRET: ${JWT_SECRET}
+      TELEGRAM_OPTION_ENABLED: ${TELEGRAM_OPTION_ENABLED}
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH}
+      TELEGRAM_SESSION_PATH: ${TELEGRAM_SESSION_PATH}
+      TELEGRAM_PHONE: ${TELEGRAM_PHONE}
+    networks:
+      - app-network
+    volumes:
+      - telegram_session:/app/telegram-session
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbit:
+        condition: service_healthy
+
+networks:
+  app-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+volumes:
+  mysql_data:
+  rabbitmq_data:
+  telegram_session:
